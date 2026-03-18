@@ -1,0 +1,34 @@
+name: Windows-RDP-Pinggy
+
+on: 
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: إعداد وتفعيل الـ RDP
+        shell: powershell
+        run: |
+          # تفعيل الاتصال عن بعد
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 1
+          
+          # إنشاء مستخدم جديد
+          $Password = ConvertTo-SecureString "MyPassword123!" -AsPlainText -Force
+          New-LocalUser "GITHUB_USER" -Password $Password -FullName "GitHub Action User" -Description "RDP User"
+          Add-LocalGroupMember -Group "Administrators" -Member "GITHUB_USER"
+          Add-LocalGroupMember -Group "Remote Desktop Users" -Member "GITHUB_USER"
+          
+          Write-Host "تم إعداد المستخدم بنجاح: GITHUB_USER"
+
+      - name: تشغيل نفق Pinggy والحصول على العنوان
+        shell: cmd
+        run: |
+          echo -------------------------------------------------------
+          echo انتظر ظهور الرابط الذي يبدأ بـ tcp:// بالأسفل
+          echo -------------------------------------------------------
+          :: تشغيل SSH بدون تعليقات داخلية لتجنب المشاكل
+          ssh -tt -p 443 -R0:localhost:3389 -o StrictHostKeyChecking=no -o ServerAliveInterval=30 tcp@a.pinggy.io
+          
